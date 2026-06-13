@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YOLO Web Annotation Tool</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="brand">
+                <span class="logo-dot"></span>
+                <h1>YOLO Annotator</h1>
+            </div>
+
+            <!-- Folder Select -->
+            <div class="panel-section folder-selector">
+                <label for="folder-path-input">Active Workspace Folder</label>
+                <div class="input-row">
+                    <input type="text" id="folder-path-input" placeholder="e.g. split_images" autocomplete="off">
+                    <button id="btn-browse-folder" class="btn btn-secondary" title="Browse folder on computer">Browse</button>
+                    <button id="btn-load-folder" class="btn btn-primary" title="Load images from this directory">Load</button>
+                </div>
+                <div id="dir-status" class="status-text">Not connected</div>
+            </div>
+
+            <!-- Image Filters -->
+            <div class="panel-section filter-section">
+                <div class="filter-tabs">
+                    <button class="filter-tab active" data-filter="all" id="filter-all">All (<span id="cnt-all">0</span>)</button>
+                    <button class="filter-tab" data-filter="pending" id="filter-pending">Pending (<span id="cnt-pending">0</span>)</button>
+                    <button class="filter-tab" data-filter="completed" id="filter-completed">Done (<span id="cnt-completed">0</span>)</button>
+                </div>
+                <div class="search-row">
+                    <input type="text" id="image-search" placeholder="Search images...">
+                </div>
+            </div>
+
+            <!-- Image List -->
+            <div class="image-list-container">
+                <ul id="image-list" class="image-list">
+                    <!-- Images populated by js -->
+                </ul>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="workspace">
+            <header class="workspace-header">
+                <div class="info-group">
+                    <div class="nav-row">
+                        <button id="btn-prev-image" class="btn btn-secondary btn-small" title="Previous Image (A or Left Arrow)">
+                            &larr; Back
+                        </button>
+                        <span id="image-counter" class="image-counter">Image 0 of 0</span>
+                        <button id="btn-next-image" class="btn btn-secondary btn-small" title="Next Image (D or Right Arrow)">
+                            Next &rarr;
+                        </button>
+                    </div>
+                    <h2 id="current-filename" class="filename">Select an image to begin</h2>
+                    <span id="current-dimensions" class="badge badge-dim">0 x 0 px</span>
+                </div>
+                
+                <!-- Toolbar -->
+                <div class="toolbar">
+                    <button id="tool-draw" class="btn-tool active" title="Draw Bounding Box (Click & Drag)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="9" cy="9" r="1"></circle></svg> Draw</button>
+                    <button id="tool-pan" class="btn-tool" title="Pan Image (Hold Spacebar + Drag or use middle click)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M12 2v20M2 12h20"></path></svg> Pan</button>
+                    <div class="divider"></div>
+                    <button id="tool-zoom-in" class="btn-tool-icon" title="Zoom In"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="11" y1="8" x2="11" y2="14"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg></button>
+                    <button id="tool-zoom-out" class="btn-tool-icon" title="Zoom Out"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line><line x1="8" y1="11" x2="14" y2="11"></line></svg></button>
+                    <button id="tool-zoom-reset" class="btn-tool-icon" title="Reset Zoom"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path></svg></button>
+                    <span id="zoom-value" class="zoom-value">100%</span>
+                </div>
+            </header>
+
+            <!-- Canvas Container -->
+            <div class="canvas-container" id="canvas-container-el">
+                <canvas id="annotation-canvas"></canvas>
+                <div id="no-image-placeholder" class="placeholder-overlay">
+                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="placeholder-icon"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                    <p>Load a directory and select an image from the sidebar to begin annotating.</p>
+                </div>
+            </div>
+
+            <!-- Footer Stats -->
+            <footer class="workspace-footer">
+                <div class="nav-hints">
+                    <span><kbd>A</kbd> Previous</span>
+                    <span><kbd>D</kbd> Next</span>
+                    <span><kbd>Space + Drag</kbd> Pan</span>
+                    <span><kbd>Scroll</kbd> Zoom</span>
+                    <span><kbd>Delete</kbd> Delete Box</span>
+                    <span><kbd>Ctrl + S</kbd> Save</span>
+                </div>
+            </footer>
+        </main>
+
+        <!-- Right Panel (Controls & Labels) -->
+        <aside class="right-panel">
+            <!-- Save Controls -->
+            <div class="panel-section header-controls">
+                <button id="btn-save" class="btn btn-success btn-full" title="Save annotations (Ctrl+S)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                    Save Annotations
+                </button>
+                <button id="btn-finish" class="btn btn-primary btn-full" title="Generate empty label files for all remaining unannotated images to complete dataset">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="icon"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                    Finish Annotation
+                </button>
+                <div class="checkbox-row">
+                    <input type="checkbox" id="autosave-toggle" checked>
+                    <label for="autosave-toggle">Auto-save on switch</label>
+                </div>
+            </div>
+
+            <!-- Classes Panel -->
+            <div class="panel-section classes-panel">
+                <h3>Classes (<span id="cnt-classes">0</span>)</h3>
+                
+                <div class="class-adder-row">
+                    <input type="text" id="class-input" placeholder="New class name..." autocomplete="off">
+                    <button id="btn-add-class" class="btn btn-primary">Add</button>
+                </div>
+
+                <div class="class-list-container">
+                    <ul id="class-list" class="class-list">
+                        <!-- Classes list will be populated dynamically -->
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Labels / Boxes List -->
+            <div class="panel-section labels-panel">
+                <div class="section-header">
+                    <h3>Boxes on Image (<span id="cnt-boxes">0</span>)</h3>
+                    <button id="btn-clear-all" class="btn-clear" title="Clear all annotations on current image">Clear All</button>
+                </div>
+                <div class="boxes-list-container">
+                    <ul id="boxes-list" class="boxes-list">
+                        <!-- Bounding boxes will be populated dynamically -->
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Class hotkeys -->
+            <div class="panel-section help-panel">
+                <h3>Quick Select Hotkeys</h3>
+                <div id="hotkeys-legend-list" class="hotkeys-list">
+                    <!-- Filled by js -->
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
